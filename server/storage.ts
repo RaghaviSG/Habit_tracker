@@ -26,6 +26,15 @@ export interface IStorage {
   // Completion history methods
   getCompletionHistory(habitId: string): Promise<CompletionHistory[]>;
   createCompletionRecord(record: InsertCompletionHistory): Promise<CompletionHistory>;
+  
+  // Analytics methods
+  getAnalytics(): Promise<{
+    totalHabits: number;
+    totalCompletions: number;
+    completionsByCategory: Record<string, number>;
+    completionsByDate: Record<string, number>;
+    streakDistribution: Record<string, number>;
+  }>;
 }
 
 export class MemStorage implements IStorage {
@@ -60,12 +69,26 @@ export class MemStorage implements IStorage {
   // Habit methods
   async getAllHabits(): Promise<Habit[]> {
     const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
     
-    // Dynamically calculate completedToday based on lastCompletedDate
-    const habits = Array.from(this.habits.values()).map(habit => ({
-      ...habit,
-      completedToday: habit.lastCompletedDate === today,
-    }));
+    // Dynamically calculate completedToday and currentStreak
+    const habits = Array.from(this.habits.values()).map(habit => {
+      const completedToday = habit.lastCompletedDate === today;
+      
+      // Calculate effective streak (0 if broken)
+      let currentStreak = habit.currentStreak;
+      if (habit.lastCompletedDate && habit.lastCompletedDate !== today && habit.lastCompletedDate !== yesterdayStr) {
+        currentStreak = '0'; // Broken streak
+      }
+      
+      return {
+        ...habit,
+        completedToday,
+        currentStreak,
+      };
+    });
     
     return habits.sort((a, b) => {
       const aTime = new Date(a.createdAt).getTime();
@@ -79,9 +102,20 @@ export class MemStorage implements IStorage {
     if (!habit) return undefined;
     
     const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    
+    // Calculate effective streak (0 if broken)
+    let currentStreak = habit.currentStreak;
+    if (habit.lastCompletedDate && habit.lastCompletedDate !== today && habit.lastCompletedDate !== yesterdayStr) {
+      currentStreak = '0'; // Broken streak
+    }
+    
     return {
       ...habit,
       completedToday: habit.lastCompletedDate === today,
+      currentStreak,
     };
   }
 
@@ -147,6 +181,12 @@ export class MemStorage implements IStorage {
       }
     }
 
+    // Create completion record
+    await this.createCompletionRecord({
+      habitId: id,
+      completedDate: today,
+    });
+
     const updatedHabit: Habit = {
       ...habit,
       completedToday: true,
@@ -173,6 +213,54 @@ export class MemStorage implements IStorage {
     };
     this.completions.set(id, completion);
     return completion;
+  }
+
+  async getAnalytics() {
+    const allHabits = await this.getAllHabits(); // This now resets broken streaks
+    const allCompletions = Array.from(this.completions.values());
+    
+    const completionsByCategory: Record<string, number> = {};
+    const completionsByDate: Record<string, number> = {};
+    const streakDistribution: Record<string, number> = {
+      '0': 0,
+      '1-7': 0,
+      '8-30': 0,
+      '31+': 0,
+    };
+    
+    // Category completions
+    for (const habit of allHabits) {
+      const habitCompletions = allCompletions.filter(c => c.habitId === habit.id);
+      completionsByCategory[habit.category] = (completionsByCategory[habit.category] || 0) + habitCompletions.length;
+    }
+    
+    // Completions by date
+    for (const completion of allCompletions) {
+      completionsByDate[completion.completedDate] = (completionsByDate[completion.completedDate] || 0) + 1;
+    }
+    
+    // Streak distribution (streaks are already validated by getAllHabits)
+    for (const habit of allHabits) {
+      const currentStreak = parseInt(habit.currentStreak || '0');
+      
+      if (currentStreak === 0) {
+        streakDistribution['0']++;
+      } else if (currentStreak <= 7) {
+        streakDistribution['1-7']++;
+      } else if (currentStreak <= 30) {
+        streakDistribution['8-30']++;
+      } else {
+        streakDistribution['31+']++;
+      }
+    }
+    
+    return {
+      totalHabits: allHabits.length,
+      totalCompletions: allCompletions.length,
+      completionsByCategory,
+      completionsByDate,
+      streakDistribution,
+    };
   }
 }
 
@@ -201,12 +289,28 @@ export class PgStorage implements IStorage {
 
   async getAllHabits(): Promise<Habit[]> {
     const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    
     const allHabits = await this.db.select().from(habits).orderBy(desc(habits.createdAt));
     
-    return allHabits.map(habit => ({
-      ...habit,
-      completedToday: habit.lastCompletedDate === today,
-    }));
+    // Calculate effective streaks (0 if broken)
+    return allHabits.map(habit => {
+      const completedToday = habit.lastCompletedDate === today;
+      
+      // Calculate effective streak (0 if broken)
+      let currentStreak = habit.currentStreak;
+      if (habit.lastCompletedDate && habit.lastCompletedDate !== today && habit.lastCompletedDate !== yesterdayStr) {
+        currentStreak = '0'; // Broken streak
+      }
+      
+      return {
+        ...habit,
+        completedToday,
+        currentStreak,
+      };
+    });
   }
 
   async getHabit(id: string): Promise<Habit | undefined> {
@@ -214,9 +318,22 @@ export class PgStorage implements IStorage {
     if (!result[0]) return undefined;
     
     const today = new Date().toISOString().split('T')[0];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    
+    const habit = result[0];
+    
+    // Calculate effective streak (0 if broken)
+    let currentStreak = habit.currentStreak;
+    if (habit.lastCompletedDate && habit.lastCompletedDate !== today && habit.lastCompletedDate !== yesterdayStr) {
+      currentStreak = '0'; // Broken streak
+    }
+    
     return {
-      ...result[0],
-      completedToday: result[0].lastCompletedDate === today,
+      ...habit,
+      completedToday: habit.lastCompletedDate === today,
+      currentStreak,
     };
   }
 
@@ -306,6 +423,54 @@ export class PgStorage implements IStorage {
       createdAt: new Date().toISOString(),
     }).returning();
     return result[0];
+  }
+
+  async getAnalytics() {
+    const allHabits = await this.getAllHabits(); // This now resets broken streaks
+    const allCompletions = await this.db.select().from(completionHistory);
+    
+    const completionsByCategory: Record<string, number> = {};
+    const completionsByDate: Record<string, number> = {};
+    const streakDistribution: Record<string, number> = {
+      '0': 0,
+      '1-7': 0,
+      '8-30': 0,
+      '31+': 0,
+    };
+    
+    // Category completions
+    for (const habit of allHabits) {
+      const habitCompletions = allCompletions.filter(c => c.habitId === habit.id);
+      completionsByCategory[habit.category] = (completionsByCategory[habit.category] || 0) + habitCompletions.length;
+    }
+    
+    // Completions by date
+    for (const completion of allCompletions) {
+      completionsByDate[completion.completedDate] = (completionsByDate[completion.completedDate] || 0) + 1;
+    }
+    
+    // Streak distribution (streaks are already validated by getAllHabits)
+    for (const habit of allHabits) {
+      const currentStreak = parseInt(habit.currentStreak || '0');
+      
+      if (currentStreak === 0) {
+        streakDistribution['0']++;
+      } else if (currentStreak <= 7) {
+        streakDistribution['1-7']++;
+      } else if (currentStreak <= 30) {
+        streakDistribution['8-30']++;
+      } else {
+        streakDistribution['31+']++;
+      }
+    }
+    
+    return {
+      totalHabits: allHabits.length,
+      totalCompletions: allCompletions.length,
+      completionsByCategory,
+      completionsByDate,
+      streakDistribution,
+    };
   }
 }
 

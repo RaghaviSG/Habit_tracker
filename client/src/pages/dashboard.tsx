@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil } from "lucide-react";
+import { Link } from "wouter";
+import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -113,15 +114,23 @@ export default function Dashboard() {
             <h1 className="text-2xl font-bold text-foreground">My Habits</h1>
             <p className="text-sm text-muted-foreground">Track your daily progress</p>
           </div>
-          <Button
-            onClick={() => setIsAddDialogOpen(true)}
-            size="default"
-            className="gap-2"
-            data-testid="button-add-habit"
-          >
-            <Plus className="w-4 h-4" />
-            <span className="hidden sm:inline">Add Habit</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Link href="/analytics" data-testid="link-analytics">
+              <Button variant="outline" size="default" className="gap-2" data-testid="button-analytics">
+                <BarChart3 className="w-4 h-4" />
+                <span className="hidden sm:inline">Analytics</span>
+              </Button>
+            </Link>
+            <Button
+              onClick={() => setIsAddDialogOpen(true)}
+              size="default"
+              className="gap-2"
+              data-testid="button-add-habit"
+            >
+              <Plus className="w-4 h-4" />
+              <span className="hidden sm:inline">Add Habit</span>
+            </Button>
+          </div>
         </div>
       </header>
 
