@@ -78,6 +78,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // PUT /api/habits/reorder - Reorder habits (must be before /:id route)
+  app.put("/api/habits/reorder", async (req, res) => {
+    try {
+      const habitOrder = req.body as { id: string; displayOrder: number }[];
+      
+      if (!Array.isArray(habitOrder)) {
+        return res.status(400).json({ error: "Invalid request body" });
+      }
+
+      await storage.reorderHabits(habitOrder);
+      res.status(200).json({ success: true });
+    } catch (error) {
+      console.error("Reorder error:", error);
+      res.status(500).json({ error: "Failed to reorder habits" });
+    }
+  });
+
   // PUT /api/habits/:id - Update an existing habit
   app.put("/api/habits/:id", async (req, res) => {
     try {

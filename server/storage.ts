@@ -22,6 +22,7 @@ export interface IStorage {
   updateHabit(id: string, updates: Partial<Habit>): Promise<Habit | undefined>;
   deleteHabit(id: string): Promise<boolean>;
   completeHabit(id: string): Promise<Habit | undefined>;
+  reorderHabits(habitOrder: { id: string; displayOrder: number }[]): Promise<void>;
   
   // Completion history methods
   getCompletionHistory(habitId: string): Promise<CompletionHistory[]>;
@@ -128,12 +129,21 @@ export class MemStorage implements IStorage {
 
   async createHabit(insertHabit: InsertHabit): Promise<Habit> {
     const id = randomUUID();
+    
+    // Calculate next display order (highest + 1)
+    const existingHabits = Array.from(this.habits.values());
+    const maxOrder = existingHabits.length > 0 
+      ? Math.max(...existingHabits.map(h => h.displayOrder)) 
+      : -1;
+    
     const habit: Habit = {
       id,
       ...insertHabit,
+      reminderTime: insertHabit.reminderTime || null,
       completedToday: false,
       lastCompletedDate: null,
       currentStreak: "0",
+      displayOrder: maxOrder + 1,
       createdAt: new Date().toISOString(),
     };
     this.habits.set(id, habit);
@@ -203,6 +213,15 @@ export class MemStorage implements IStorage {
 
     this.habits.set(id, updatedHabit);
     return updatedHabit;
+  }
+
+  async reorderHabits(habitOrder: { id: string; displayOrder: number }[]): Promise<void> {
+    for (const { id, displayOrder } of habitOrder) {
+      const habit = this.habits.get(id);
+      if (habit) {
+        this.habits.set(id, { ...habit, displayOrder });
+      }
+    }
   }
 
   async getCompletionHistory(habitId: string): Promise<CompletionHistory[]> {
@@ -368,11 +387,19 @@ export class PgStorage implements IStorage {
   }
 
   async createHabit(insertHabit: InsertHabit): Promise<Habit> {
+    // Get the highest display order
+    const allHabits = await this.db.select().from(habits);
+    const maxOrder = allHabits.length > 0 
+      ? Math.max(...allHabits.map(h => h.displayOrder)) 
+      : -1;
+    
     const result = await this.db.insert(habits).values({
       ...insertHabit,
+      reminderTime: insertHabit.reminderTime || null,
       completedToday: false,
       lastCompletedDate: null,
       currentStreak: "0",
+      displayOrder: maxOrder + 1,
       createdAt: new Date().toISOString(),
     }).returning();
     return result[0];
@@ -438,6 +465,15 @@ export class PgStorage implements IStorage {
       ...result[0],
       completedToday: true,
     } : undefined;
+  }
+
+  async reorderHabits(habitOrder: { id: string; displayOrder: number }[]): Promise<void> {
+    // Update each habit's display order in a transaction-like manner
+    for (const { id, displayOrder } of habitOrder) {
+      await this.db.update(habits)
+        .set({ displayOrder })
+        .where(eq(habits.id, id));
+    }
   }
 
   async getCompletionHistory(habitId: string): Promise<CompletionHistory[]> {

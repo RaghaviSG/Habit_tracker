@@ -1,7 +1,24 @@
 import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil, BarChart3, Trophy, Award, Star, Filter, X, ArrowUpDown } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil, BarChart3, Trophy, Award, Star, Filter, X, ArrowUpDown, GripVertical } from "lucide-react";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +51,174 @@ import {
 type FilterCategory = "all" | "health" | "fitness" | "learning" | "productivity" | "mindfulness" | "social";
 type FilterFrequency = "all" | "daily" | "weekly" | "monthly";
 type FilterStatus = "all" | "completed" | "incomplete";
-type SortOption = "name-asc" | "streak-desc" | "date-desc" | "date-asc";
+type SortOption = "custom" | "name-asc" | "streak-desc" | "date-desc" | "date-asc";
+
+// Sortable Habit Card Component
+interface SortableHabitCardProps {
+  habit: Habit;
+  isDragDisabled: boolean;
+  achievementsMap?: Record<string, any[]>;
+  getCategoryColor: (category: string) => string;
+  getFrequencyLabel: (frequency: string) => string;
+  completeMutation: any;
+  setEditingHabit: (habit: Habit) => void;
+  setIsEditDialogOpen: (open: boolean) => void;
+  setDeleteHabitId: (id: string) => void;
+}
+
+function SortableHabitCard({
+  habit,
+  isDragDisabled,
+  achievementsMap,
+  getCategoryColor,
+  getFrequencyLabel,
+  completeMutation,
+  setEditingHabit,
+  setIsEditDialogOpen,
+  setDeleteHabitId,
+}: SortableHabitCardProps) {
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({ id: habit.id, disabled: isDragDisabled });
+
+  const style = {
+    transform: CSS.Transform.toString(transform),
+    transition,
+    opacity: isDragging ? 0.5 : 1,
+  };
+
+  return (
+    <Card
+      ref={setNodeRef}
+      style={style}
+      {...attributes}
+      {...listeners}
+      className={`hover-elevate transition-all ${!isDragDisabled ? "cursor-grab active:cursor-grabbing" : ""}`}
+      data-testid={`card-habit-${habit.id}`}
+    >
+      <CardContent className="p-6">
+        <div className="flex items-center gap-4">
+          {/* Drag Handle - Visual indicator only */}
+          {!isDragDisabled && (
+            <div
+              className="flex-shrink-0 text-muted-foreground"
+              data-testid={`button-drag-${habit.id}`}
+            >
+              <GripVertical className="w-5 h-5" />
+            </div>
+          )}
+
+          {/* Checkbox */}
+          <button
+            onClick={() => !habit.completedToday && completeMutation.mutate(habit.id)}
+            disabled={habit.completedToday || completeMutation.isPending}
+            className={`flex-shrink-0 w-10 h-10 rounded-lg border-2 flex items-center justify-center transition-all ${
+              habit.completedToday
+                ? "bg-primary border-primary text-primary-foreground"
+                : "border-input hover:border-primary hover:bg-primary/5"
+            }`}
+            data-testid={`button-complete-${habit.id}`}
+          >
+            {habit.completedToday ? (
+              <CheckCircle2 className="w-6 h-6" />
+            ) : (
+              <Circle className="w-6 h-6" />
+            )}
+          </button>
+
+          {/* Habit Info */}
+          <div className="flex-1 min-w-0">
+            <h3
+              className={`text-lg font-semibold mb-2 ${
+                habit.completedToday ? "text-muted-foreground line-through" : "text-foreground"
+              }`}
+              data-testid={`text-habit-name-${habit.id}`}
+            >
+              {habit.name}
+            </h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge
+                variant="outline"
+                className={`${getCategoryColor(habit.category)} border`}
+                data-testid={`badge-category-${habit.id}`}
+              >
+                {habit.category}
+              </Badge>
+              <span className="text-sm text-muted-foreground" data-testid={`text-frequency-${habit.id}`}>
+                {getFrequencyLabel(habit.frequency)}
+              </span>
+              {/* Achievement Badges */}
+              {achievementsMap && achievementsMap[habit.id] && (
+                <>
+                  {achievementsMap[habit.id].some((a: any) => a.milestone === '100') && (
+                    <Badge variant="outline" className="bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/20" data-testid={`badge-achievement-100-${habit.id}`}>
+                      <Trophy className="w-3 h-3 mr-1" />
+                      100 Days
+                    </Badge>
+                  )}
+                  {achievementsMap[habit.id].some((a: any) => a.milestone === '30') && (
+                    <Badge variant="outline" className="bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20" data-testid={`badge-achievement-30-${habit.id}`}>
+                      <Award className="w-3 h-3 mr-1" />
+                      30 Days
+                    </Badge>
+                  )}
+                  {achievementsMap[habit.id].some((a: any) => a.milestone === '7') && (
+                    <Badge variant="outline" className="bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20" data-testid={`badge-achievement-7-${habit.id}`}>
+                      <Star className="w-3 h-3 mr-1" />
+                      7 Days
+                    </Badge>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Streak & Actions */}
+          <div className="flex items-center gap-2">
+            <div className="text-right hidden sm:block">
+              <div className="flex items-center gap-1 text-orange-600 dark:text-orange-500">
+                <Flame className="w-4 h-4" />
+                <span className="font-bold" data-testid={`text-streak-${habit.id}`}>
+                  {habit.currentStreak}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">day streak</p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => {
+                setEditingHabit(habit);
+                setIsEditDialogOpen(true);
+              }}
+              className="text-muted-foreground flex-shrink-0"
+              data-testid={`button-edit-${habit.id}`}
+            >
+              <Pencil className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setDeleteHabitId(habit.id)}
+              className="text-muted-foreground hover:text-destructive flex-shrink-0"
+              data-testid={`button-delete-${habit.id}`}
+            >
+              <Trash2 className="w-4 h-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Completion History */}
+        <CompletionHistoryComponent habitId={habit.id} />
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function Dashboard() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
@@ -44,8 +228,16 @@ export default function Dashboard() {
   const [filterCategory, setFilterCategory] = useState<FilterCategory>("all");
   const [filterFrequency, setFilterFrequency] = useState<FilterFrequency>("all");
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("all");
-  const [sortBy, setSortBy] = useState<SortOption>("name-asc");
+  const [sortBy, setSortBy] = useState<SortOption>("custom");
   const { toast } = useToast();
+
+  // Configure drag-and-drop sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
 
   // Fetch habits
   const { data: habits, isLoading } = useQuery<Habit[]>({
@@ -114,6 +306,23 @@ export default function Dashboard() {
     },
   });
 
+  // Reorder habits mutation
+  const reorderMutation = useMutation({
+    mutationFn: async (habitOrder: { id: string; displayOrder: number }[]) => {
+      return await apiRequest("PUT", "/api/habits/reorder", habitOrder);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/habits"] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to reorder habits",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Filter and sort habits
   const filteredAndSortedHabits = useMemo(() => {
     if (!habits) return [];
@@ -140,6 +349,8 @@ export default function Dashboard() {
     // Apply sorting
     filtered.sort((a, b) => {
       switch (sortBy) {
+        case "custom":
+          return a.displayOrder - b.displayOrder;
         case "name-asc":
           return a.name.localeCompare(b.name);
         case "streak-desc":
@@ -191,6 +402,28 @@ export default function Dashboard() {
       monthly: "Monthly",
     };
     return labels[frequency.toLowerCase()] || frequency;
+  };
+
+  // Handle drag end event
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (!over || active.id === over.id) {
+      return;
+    }
+
+    const oldIndex = filteredAndSortedHabits.findIndex((h) => h.id === active.id);
+    const newIndex = filteredAndSortedHabits.findIndex((h) => h.id === over.id);
+
+    const reorderedHabits = arrayMove(filteredAndSortedHabits, oldIndex, newIndex);
+    
+    // Update display order for all habits
+    const habitOrder = reorderedHabits.map((habit, index) => ({
+      id: habit.id,
+      displayOrder: index,
+    }));
+
+    reorderMutation.mutate(habitOrder);
   };
 
   return (
@@ -343,6 +576,7 @@ export default function Dashboard() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="custom">Custom Order</SelectItem>
                   <SelectItem value="name-asc">Name (A-Z)</SelectItem>
                   <SelectItem value="streak-desc">Streak (High)</SelectItem>
                   <SelectItem value="date-desc">Newest First</SelectItem>
@@ -422,121 +656,33 @@ export default function Dashboard() {
               ))}
             </div>
           ) : filteredAndSortedHabits.length > 0 ? (
-            <div className="space-y-4" data-testid="habit-list">
-              {filteredAndSortedHabits.map((habit) => (
-                <Card
-                  key={habit.id}
-                  className="hover-elevate transition-all"
-                  data-testid={`card-habit-${habit.id}`}
-                >
-                  <CardContent className="p-6">
-                    <div className="flex items-center gap-4">
-                      {/* Checkbox */}
-                      <button
-                        onClick={() => !habit.completedToday && completeMutation.mutate(habit.id)}
-                        disabled={habit.completedToday || completeMutation.isPending}
-                        className={`flex-shrink-0 w-10 h-10 rounded-lg border-2 flex items-center justify-center transition-all ${
-                          habit.completedToday
-                            ? "bg-primary border-primary text-primary-foreground"
-                            : "border-input hover:border-primary hover:bg-primary/5"
-                        }`}
-                        data-testid={`button-complete-${habit.id}`}
-                      >
-                        {habit.completedToday ? (
-                          <CheckCircle2 className="w-6 h-6" />
-                        ) : (
-                          <Circle className="w-6 h-6" />
-                        )}
-                      </button>
-
-                      {/* Habit Info */}
-                      <div className="flex-1 min-w-0">
-                        <h3
-                          className={`text-lg font-semibold mb-2 ${
-                            habit.completedToday ? "text-muted-foreground line-through" : "text-foreground"
-                          }`}
-                          data-testid={`text-habit-name-${habit.id}`}
-                        >
-                          {habit.name}
-                        </h3>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge
-                            variant="outline"
-                            className={`${getCategoryColor(habit.category)} border`}
-                            data-testid={`badge-category-${habit.id}`}
-                          >
-                            {habit.category}
-                          </Badge>
-                          <span className="text-sm text-muted-foreground" data-testid={`text-frequency-${habit.id}`}>
-                            {getFrequencyLabel(habit.frequency)}
-                          </span>
-                          {/* Achievement Badges */}
-                          {achievementsMap && achievementsMap[habit.id] && (
-                            <>
-                              {achievementsMap[habit.id].some((a: any) => a.milestone === '100') && (
-                                <Badge variant="outline" className="bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/20" data-testid={`badge-achievement-100-${habit.id}`}>
-                                  <Trophy className="w-3 h-3 mr-1" />
-                                  100 Days
-                                </Badge>
-                              )}
-                              {achievementsMap[habit.id].some((a: any) => a.milestone === '30') && (
-                                <Badge variant="outline" className="bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20" data-testid={`badge-achievement-30-${habit.id}`}>
-                                  <Award className="w-3 h-3 mr-1" />
-                                  30 Days
-                                </Badge>
-                              )}
-                              {achievementsMap[habit.id].some((a: any) => a.milestone === '7') && (
-                                <Badge variant="outline" className="bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20" data-testid={`badge-achievement-7-${habit.id}`}>
-                                  <Star className="w-3 h-3 mr-1" />
-                                  7 Days
-                                </Badge>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Streak & Actions */}
-                      <div className="flex items-center gap-2">
-                        <div className="text-right hidden sm:block">
-                          <div className="flex items-center gap-1 text-orange-600 dark:text-orange-500">
-                            <Flame className="w-4 h-4" />
-                            <span className="font-bold" data-testid={`text-streak-${habit.id}`}>
-                              {habit.currentStreak}
-                            </span>
-                          </div>
-                          <p className="text-xs text-muted-foreground">day streak</p>
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setEditingHabit(habit);
-                            setIsEditDialogOpen(true);
-                          }}
-                          className="text-muted-foreground flex-shrink-0"
-                          data-testid={`button-edit-${habit.id}`}
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => setDeleteHabitId(habit.id)}
-                          className="text-muted-foreground hover:text-destructive flex-shrink-0"
-                          data-testid={`button-delete-${habit.id}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
-                      </div>
-                    </div>
-
-                    {/* Completion History */}
-                    <CompletionHistoryComponent habitId={habit.id} />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
+            <DndContext 
+              sensors={sensors} 
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <SortableContext 
+                items={filteredAndSortedHabits.map((h) => h.id)}
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="space-y-4" data-testid="habit-list">
+                  {filteredAndSortedHabits.map((habit) => (
+                    <SortableHabitCard
+                      key={habit.id}
+                      habit={habit}
+                      isDragDisabled={sortBy !== "custom"}
+                      achievementsMap={achievementsMap}
+                      getCategoryColor={getCategoryColor}
+                      getFrequencyLabel={getFrequencyLabel}
+                      completeMutation={completeMutation}
+                      setEditingHabit={setEditingHabit}
+                      setIsEditDialogOpen={setIsEditDialogOpen}
+                      setDeleteHabitId={setDeleteHabitId}
+                    />
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
           ) : hasActiveFilters ? (
             <Card className="border-dashed" data-testid="card-no-results">
               <CardContent className="p-12 text-center">

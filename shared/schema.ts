@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, boolean, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp, integer } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -13,6 +13,7 @@ export const habits = pgTable("habits", {
   lastCompletedDate: text("last_completed_date"), // ISO date string
   currentStreak: varchar("current_streak").notNull().default("0"),
   reminderTime: text("reminder_time"), // HH:MM format (24-hour), optional
+  displayOrder: integer("display_order").notNull().default(0), // Custom sort order
   createdAt: text("created_at").notNull(), // ISO date string
 });
 
@@ -21,6 +22,7 @@ export const insertHabitSchema = createInsertSchema(habits).omit({
   completedToday: true,
   lastCompletedDate: true,
   currentStreak: true,
+  displayOrder: true,
   createdAt: true,
 }).extend({
   name: z.string().min(1, "Habit name is required"),
