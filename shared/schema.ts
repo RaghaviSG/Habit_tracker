@@ -67,3 +67,20 @@ export const insertCompletionHistorySchema = createInsertSchema(completionHistor
 
 export type InsertCompletionHistory = z.infer<typeof insertCompletionHistorySchema>;
 export type CompletionHistory = typeof completionHistory.$inferSelect;
+
+// Achievements schema
+export const achievements = pgTable("achievements", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  habitId: varchar("habit_id").notNull().references(() => habits.id, { onDelete: 'cascade' }),
+  milestone: varchar("milestone").notNull(), // "7", "30", "100"
+  achievedDate: text("achieved_date").notNull(), // ISO date string
+  createdAt: text("created_at").notNull(), // ISO date string
+});
+
+export const insertAchievementSchema = createInsertSchema(achievements).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertAchievement = z.infer<typeof insertAchievementSchema>;
+export type Achievement = typeof achievements.$inferSelect;

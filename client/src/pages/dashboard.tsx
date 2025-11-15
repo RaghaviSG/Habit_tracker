@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil, BarChart3 } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil, BarChart3, Trophy, Award, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -35,17 +35,36 @@ export default function Dashboard() {
     queryKey: ["/api/habits"],
   });
 
+  // Fetch achievements
+  const { data: achievementsMap } = useQuery<Record<string, any[]>>({
+    queryKey: ["/api/achievements"],
+  });
+
   // Complete habit mutation
   const completeMutation = useMutation({
     mutationFn: async (habitId: string) => {
       return await apiRequest("PUT", `/api/habits/${habitId}/complete`, {});
     },
-    onSuccess: () => {
+    onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/habits"] });
-      toast({
-        title: "Habit completed!",
-        description: "Great job on building your streak!",
-      });
+      queryClient.invalidateQueries({ queryKey: ["/api/achievements"] });
+      
+      // Check for new achievements
+      if (data.newAchievements && data.newAchievements.length > 0) {
+        data.newAchievements.forEach((achievement: any) => {
+          const milestone = parseInt(achievement.milestone);
+          toast({
+            title: `Milestone Achieved!`,
+            description: `Congratulations! You've reached a ${milestone}-day streak!`,
+            duration: 5000,
+          });
+        });
+      } else {
+        toast({
+          title: "Habit completed!",
+          description: "Great job on building your streak!",
+        });
+      }
     },
     onError: () => {
       toast({
@@ -257,6 +276,29 @@ export default function Dashboard() {
                           <span className="text-sm text-muted-foreground" data-testid={`text-frequency-${habit.id}`}>
                             {getFrequencyLabel(habit.frequency)}
                           </span>
+                          {/* Achievement Badges */}
+                          {achievementsMap && achievementsMap[habit.id] && (
+                            <>
+                              {achievementsMap[habit.id].some((a: any) => a.milestone === '100') && (
+                                <Badge variant="outline" className="bg-yellow-500/10 text-yellow-700 dark:text-yellow-400 border-yellow-500/20" data-testid={`badge-achievement-100-${habit.id}`}>
+                                  <Trophy className="w-3 h-3 mr-1" />
+                                  100 Days
+                                </Badge>
+                              )}
+                              {achievementsMap[habit.id].some((a: any) => a.milestone === '30') && (
+                                <Badge variant="outline" className="bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20" data-testid={`badge-achievement-30-${habit.id}`}>
+                                  <Award className="w-3 h-3 mr-1" />
+                                  30 Days
+                                </Badge>
+                              )}
+                              {achievementsMap[habit.id].some((a: any) => a.milestone === '7') && (
+                                <Badge variant="outline" className="bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20" data-testid={`badge-achievement-7-${habit.id}`}>
+                                  <Star className="w-3 h-3 mr-1" />
+                                  7 Days
+                                </Badge>
+                              )}
+                            </>
+                          )}
                         </div>
                       </div>
 

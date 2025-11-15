@@ -106,7 +106,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Habit not found" });
       }
 
-      res.json(habit);
+      // Check for milestone achievements
+      const currentStreak = parseInt(habit.currentStreak || '0');
+      const milestones = ['7', '30', '100'];
+      const newAchievements = [];
+      
+      for (const milestone of milestones) {
+        const milestoneNum = parseInt(milestone);
+        if (currentStreak >= milestoneNum) {
+          const hasAchievement = await storage.hasAchievement(id, milestone);
+          if (!hasAchievement) {
+            const achievement = await storage.createAchievement({
+              habitId: id,
+              milestone,
+              achievedDate: new Date().toISOString().split('T')[0],
+            });
+            newAchievements.push(achievement);
+          }
+        }
+      }
+
+      res.json({ 
+        habit,
+        newAchievements,
+      });
     } catch (error) {
       res.status(500).json({ error: "Failed to complete habit" });
     }
@@ -127,6 +150,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(history);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch completion history" });
+    }
+  });
+
+  // GET /api/achievements - Get all achievements for all habits
+  app.get("/api/achievements", async (req, res) => {
+    try {
+      const habits = await storage.getAllHabits();
+      const achievementsMap: Record<string, any[]> = {};
+      
+      for (const habit of habits) {
+        const achievements = await storage.getAchievements(habit.id);
+        achievementsMap[habit.id] = achievements;
+      }
+      
+      res.json(achievementsMap);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch achievements" });
     }
   });
 

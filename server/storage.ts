@@ -1,8 +1,8 @@
-import { type User, type InsertUser, type Habit, type InsertHabit, type CompletionHistory, type InsertCompletionHistory } from "@shared/schema";
+import { type User, type InsertUser, type Habit, type InsertHabit, type CompletionHistory, type InsertCompletionHistory, type Achievement, type InsertAchievement } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import { Pool, neonConfig } from "@neondatabase/serverless";
-import { habits, users, completionHistory } from "@shared/schema";
+import { habits, users, completionHistory, achievements } from "@shared/schema";
 import { eq, desc } from "drizzle-orm";
 import ws from "ws";
 
@@ -27,6 +27,11 @@ export interface IStorage {
   getCompletionHistory(habitId: string): Promise<CompletionHistory[]>;
   createCompletionRecord(record: InsertCompletionHistory): Promise<CompletionHistory>;
   
+  // Achievement methods
+  getAchievements(habitId: string): Promise<Achievement[]>;
+  createAchievement(achievement: InsertAchievement): Promise<Achievement>;
+  hasAchievement(habitId: string, milestone: string): Promise<boolean>;
+  
   // Analytics methods
   getAnalytics(): Promise<{
     totalHabits: number;
@@ -41,11 +46,13 @@ export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private habits: Map<string, Habit>;
   private completions: Map<string, CompletionHistory>;
+  private achievements: Map<string, Achievement>;
 
   constructor() {
     this.users = new Map();
     this.habits = new Map();
     this.completions = new Map();
+    this.achievements = new Map();
   }
 
   // User methods
@@ -213,6 +220,29 @@ export class MemStorage implements IStorage {
     };
     this.completions.set(id, completion);
     return completion;
+  }
+
+  async getAchievements(habitId: string): Promise<Achievement[]> {
+    return Array.from(this.achievements.values())
+      .filter(a => a.habitId === habitId)
+      .sort((a, b) => b.achievedDate.localeCompare(a.achievedDate));
+  }
+
+  async createAchievement(achievement: InsertAchievement): Promise<Achievement> {
+    const id = randomUUID();
+    const newAchievement: Achievement = {
+      id,
+      ...achievement,
+      createdAt: new Date().toISOString(),
+    };
+    this.achievements.set(id, newAchievement);
+    return newAchievement;
+  }
+
+  async hasAchievement(habitId: string, milestone: string): Promise<boolean> {
+    return Array.from(this.achievements.values()).some(
+      a => a.habitId === habitId && a.milestone === milestone
+    );
   }
 
   async getAnalytics() {
@@ -423,6 +453,28 @@ export class PgStorage implements IStorage {
       createdAt: new Date().toISOString(),
     }).returning();
     return result[0];
+  }
+
+  async getAchievements(habitId: string): Promise<Achievement[]> {
+    return await this.db.select()
+      .from(achievements)
+      .where(eq(achievements.habitId, habitId))
+      .orderBy(desc(achievements.achievedDate));
+  }
+
+  async createAchievement(achievement: InsertAchievement): Promise<Achievement> {
+    const result = await this.db.insert(achievements).values({
+      ...achievement,
+      createdAt: new Date().toISOString(),
+    }).returning();
+    return result[0];
+  }
+
+  async hasAchievement(habitId: string, milestone: string): Promise<boolean> {
+    const result = await this.db.select()
+      .from(achievements)
+      .where(eq(achievements.habitId, habitId));
+    return result.some(a => a.milestone === milestone);
   }
 
   async getAnalytics() {
