@@ -10,6 +10,7 @@ import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Habit } from "@shared/schema";
 import AddHabitDialog from "@/components/add-habit-dialog";
 import EditHabitDialog from "@/components/edit-habit-dialog";
+import CompletionHistoryComponent from "@/components/completion-history";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -284,6 +285,9 @@ export default function Dashboard() {
                         </Button>
                       </div>
                     </div>
+
+                    {/* Completion History */}
+                    <CompletionHistoryComponent habitId={habit.id} />
                   </CardContent>
                 </Card>
               ))}

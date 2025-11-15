@@ -112,6 +112,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // GET /api/habits/:id/history - Get completion history for a habit
+  app.get("/api/habits/:id/history", async (req, res) => {
+    try {
+      const { id } = req.params;
+      
+      // Verify habit exists
+      const habit = await storage.getHabit(id);
+      if (!habit) {
+        return res.status(404).json({ error: "Habit not found" });
+      }
+      
+      const history = await storage.getCompletionHistory(id);
+      res.json(history);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch completion history" });
+    }
+  });
+
   // DELETE /api/habits/:id - Delete a habit
   app.delete("/api/habits/:id", async (req, res) => {
     try {
