@@ -1,8 +1,39 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, boolean, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+// Habit schema
+export const habits = pgTable("habits", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  frequency: text("frequency").notNull(), // "daily", "weekly", "monthly"
+  completedToday: boolean("completed_today").notNull().default(false),
+  lastCompletedDate: text("last_completed_date"), // ISO date string
+  currentStreak: varchar("current_streak").notNull().default("0"),
+  createdAt: text("created_at").notNull(), // ISO date string
+});
+
+export const insertHabitSchema = createInsertSchema(habits).omit({
+  id: true,
+  completedToday: true,
+  lastCompletedDate: true,
+  currentStreak: true,
+  createdAt: true,
+});
+
+export type InsertHabit = z.infer<typeof insertHabitSchema>;
+export type Habit = typeof habits.$inferSelect;
+
+// AI Suggestion request schema
+export const suggestionRequestSchema = z.object({
+  category: z.string(),
+});
+
+export type SuggestionRequest = z.infer<typeof suggestionRequestSchema>;
+
+// Legacy user schema (keeping for compatibility)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   username: text("username").notNull().unique(),
