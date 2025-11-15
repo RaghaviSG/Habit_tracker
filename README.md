@@ -20,8 +20,10 @@ A modern, full-stack habit tracking web application built with React, TypeScript
 Before running this project locally, make sure you have:
 
 - **Node.js** (v20 or higher) - [Download here](https://nodejs.org/)
-- **PostgreSQL** (v14 or higher) - [Download here](https://www.postgresql.org/download/)
 - **VS Code** (recommended) - [Download here](https://code.visualstudio.com/)
+
+**Optional:**
+- **PostgreSQL** (v14 or higher) - Only needed if you want persistent storage (see Database Setup section below)
 
 ## Installation
 
@@ -33,61 +35,91 @@ Before running this project locally, make sure you have:
 npm install
 ```
 
-3. **Set up environment variables**
+3. **(Optional) Remove Replit dev plugins**
 
-Create a `.env` file in the root directory:
+If you want to completely remove Replit-specific tooling, edit `vite.config.ts`:
 
-```env
-# Database Configuration
-DATABASE_URL=postgresql://username:password@localhost:5432/habitflow
+```typescript
+// Change this:
+import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
-# Session Secret (generate a random string)
-SESSION_SECRET=your-secret-key-here
+export default defineConfig({
+  plugins: [
+    react(),
+    runtimeErrorOverlay(),  // Remove this line
+    // ...
+  ],
+  // ...
+});
 
-# Port (optional, defaults to 5000)
-PORT=5000
+// To this:
+export default defineConfig({
+  plugins: [react()],
+  // ...
+});
 ```
 
-Replace `username` and `password` with your PostgreSQL credentials.
-
-4. **Set up the database**
-
-Create a PostgreSQL database:
+Then uninstall the packages:
 
 ```bash
-createdb habitflow
+npm uninstall @replit/vite-plugin-cartographer @replit/vite-plugin-dev-banner @replit/vite-plugin-runtime-error-modal
 ```
 
-Or using PostgreSQL command line:
+**Note:** The runtime error modal is harmless in local development, so removing it is optional.
 
-```sql
-CREATE DATABASE habitflow;
-```
-
-5. **Push the database schema**
-
-```bash
-npm run db:push
-```
-
-If you encounter warnings about data loss, use:
-
-```bash
-npm run db:push -- --force
-```
+4. **Run the application** (see next section)
 
 ## Running the Application
 
-### Development Mode
+### Quick Start (In-Memory Storage)
 
-Start the development server (runs both backend and frontend):
+The application uses **in-memory storage by default**, so you can run it immediately without any database setup:
 
 ```bash
 npm run dev
 ```
 
-The application will be available at:
-- Frontend & Backend: http://localhost:5000
+The application will be available at: http://localhost:5000
+
+**Note:** With in-memory storage, your data will be lost when the server restarts. For persistent storage, see the optional database setup below.
+
+### Optional: PostgreSQL Database Setup
+
+If you want persistent storage that survives server restarts:
+
+1. **Install PostgreSQL** (v14 or higher)
+
+2. **Create a database:**
+
+```bash
+createdb habitflow
+```
+
+3. **Create a `.env` file** in the root directory:
+
+```env
+DATABASE_URL=postgresql://username:password@localhost:5432/habitflow
+SESSION_SECRET=your-secret-key-here
+PORT=5000
+```
+
+Replace `username` and `password` with your PostgreSQL credentials.
+
+4. **Push the database schema:**
+
+```bash
+npm run db:push
+```
+
+If you encounter warnings, use:
+
+```bash
+npm run db:push --force
+```
+
+5. **Restart the server** with `npm run dev`
+
+The application will automatically detect the `DATABASE_URL` environment variable and switch from in-memory storage to PostgreSQL.
 
 ### Production Mode
 
@@ -154,7 +186,7 @@ npm start
 
 ## Database Schema
 
-The application uses PostgreSQL with the following main table:
+When using PostgreSQL (optional), the application uses the following schema:
 
 ### Habits Table
 - `id` (UUID) - Primary key
@@ -196,8 +228,10 @@ The application uses PostgreSQL with the following main table:
 
 ## Development Notes
 
-### In-Memory Storage
-The application includes an in-memory storage fallback (`MemStorage` class) that's used when no database is configured. This is useful for quick testing but won't persist data between restarts.
+### Storage System
+The application uses **in-memory storage** (`MemStorage` class) by default, which means data is stored in RAM and will be lost when the server restarts. This allows you to run the app immediately without any database setup.
+
+If you need persistent storage, simply configure PostgreSQL (see Optional Database Setup section above). The application automatically detects the `DATABASE_URL` environment variable and switches to PostgreSQL storage - no code changes needed!
 
 ### Dark Mode
 Dark mode preference is stored in localStorage and overrides system preferences. Toggle using the theme button in the navigation.
