@@ -2,11 +2,27 @@ import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Sparkles, Target, TrendingUp, CheckCircle2 } from "lucide-react";
+import { ThemeToggle } from "@/components/theme-toggle";
 import heroImage from "@assets/generated_images/Hero_growth_progress_illustration_5d0dfb9c.png";
 
 export default function Home() {
   return (
     <div className="min-h-screen bg-background">
+      {/* Navigation Header */}
+      <header className="absolute top-0 left-0 right-0 z-20 border-b border-white/10 backdrop-blur-sm bg-black/20">
+        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
+          <h2 className="text-xl font-bold text-white">HabitFlow</h2>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            <Link href="/dashboard" data-testid="link-nav-dashboard">
+              <Button variant="outline" className="border-white/20 text-white hover:bg-white/10" data-testid="button-nav-dashboard">
+                Dashboard
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </header>
+
       {/* Hero Section */}
       <section
         className="relative flex items-center justify-center overflow-hidden"

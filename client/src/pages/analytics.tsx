@@ -4,6 +4,7 @@ import { ArrowLeft, TrendingUp, Users, Award, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { BarChart, Bar, PieChart, Pie, Cell, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 
 interface Analytics {
@@ -51,16 +52,19 @@ export default function Analytics() {
   return (
     <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-6 py-8">
-        <div className="flex items-center gap-4 mb-8">
-          <Link href="/dashboard" data-testid="link-back-dashboard">
-            <Button variant="ghost" size="icon" data-testid="button-back">
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-3xl font-bold text-foreground" data-testid="text-page-title">Analytics</h1>
-            <p className="text-muted-foreground mt-1">Track your progress and insights</p>
+        <div className="flex items-center justify-between gap-4 mb-8">
+          <div className="flex items-center gap-4">
+            <Link href="/dashboard" data-testid="link-back-dashboard">
+              <Button variant="ghost" size="icon" data-testid="button-back">
+                <ArrowLeft className="w-5 h-5" />
+              </Button>
+            </Link>
+            <div>
+              <h1 className="text-3xl font-bold text-foreground" data-testid="text-page-title">Analytics</h1>
+              <p className="text-muted-foreground mt-1">Track your progress and insights</p>
+            </div>
           </div>
+          <ThemeToggle />
         </div>
 
         {isLoading ? (

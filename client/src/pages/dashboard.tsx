@@ -12,6 +12,7 @@ import type { Habit } from "@shared/schema";
 import AddHabitDialog from "@/components/add-habit-dialog";
 import EditHabitDialog from "@/components/edit-habit-dialog";
 import CompletionHistoryComponent from "@/components/completion-history";
+import { ThemeToggle } from "@/components/theme-toggle";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -134,6 +135,7 @@ export default function Dashboard() {
             <p className="text-sm text-muted-foreground">Track your daily progress</p>
           </div>
           <div className="flex items-center gap-2">
+            <ThemeToggle />
             <Link href="/analytics" data-testid="link-analytics">
               <Button variant="outline" size="default" className="gap-2" data-testid="button-analytics">
                 <BarChart3 className="w-4 h-4" />
