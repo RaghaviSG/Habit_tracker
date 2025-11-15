@@ -73,7 +73,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const habit = await storage.createHabit(validatedData);
       res.status(201).json(habit);
     } catch (error) {
-      res.status(400).json({ error: "Invalid habit data" });
+      console.error("Validation error:", error);
+      res.status(400).json({ error: "Invalid habit data", details: error });
     }
   });
 

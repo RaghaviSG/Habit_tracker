@@ -1,5 +1,13 @@
-import { type User, type InsertUser, type Habit, type InsertHabit } from "@shared/schema";
+import { type User, type InsertUser, type Habit, type InsertHabit, type CompletionHistory, type InsertCompletionHistory } from "@shared/schema";
 import { randomUUID } from "crypto";
+import { drizzle } from "drizzle-orm/neon-serverless";
+import { Pool, neonConfig } from "@neondatabase/serverless";
+import { habits, users, completionHistory } from "@shared/schema";
+import { eq, desc } from "drizzle-orm";
+import ws from "ws";
+
+// Configure WebSocket for Neon
+neonConfig.webSocketConstructor = ws;
 
 export interface IStorage {
   // User methods (legacy)
@@ -14,15 +22,21 @@ export interface IStorage {
   updateHabit(id: string, updates: Partial<Habit>): Promise<Habit | undefined>;
   deleteHabit(id: string): Promise<boolean>;
   completeHabit(id: string): Promise<Habit | undefined>;
+  
+  // Completion history methods
+  getCompletionHistory(habitId: string): Promise<CompletionHistory[]>;
+  createCompletionRecord(record: InsertCompletionHistory): Promise<CompletionHistory>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<string, User>;
   private habits: Map<string, Habit>;
+  private completions: Map<string, CompletionHistory>;
 
   constructor() {
     this.users = new Map();
     this.habits = new Map();
+    this.completions = new Map();
   }
 
   // User methods
@@ -143,6 +157,156 @@ export class MemStorage implements IStorage {
     this.habits.set(id, updatedHabit);
     return updatedHabit;
   }
+
+  async getCompletionHistory(habitId: string): Promise<CompletionHistory[]> {
+    return Array.from(this.completions.values())
+      .filter(c => c.habitId === habitId)
+      .sort((a, b) => b.completedDate.localeCompare(a.completedDate));
+  }
+
+  async createCompletionRecord(record: InsertCompletionHistory): Promise<CompletionHistory> {
+    const id = randomUUID();
+    const completion: CompletionHistory = {
+      id,
+      ...record,
+      createdAt: new Date().toISOString(),
+    };
+    this.completions.set(id, completion);
+    return completion;
+  }
 }
 
-export const storage = new MemStorage();
+export class PgStorage implements IStorage {
+  private db;
+
+  constructor() {
+    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    this.db = drizzle(pool);
+  }
+
+  async getUser(id: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.id, id));
+    return result[0];
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const result = await this.db.select().from(users).where(eq(users.username, username));
+    return result[0];
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const result = await this.db.insert(users).values(insertUser).returning();
+    return result[0];
+  }
+
+  async getAllHabits(): Promise<Habit[]> {
+    const today = new Date().toISOString().split('T')[0];
+    const allHabits = await this.db.select().from(habits).orderBy(desc(habits.createdAt));
+    
+    return allHabits.map(habit => ({
+      ...habit,
+      completedToday: habit.lastCompletedDate === today,
+    }));
+  }
+
+  async getHabit(id: string): Promise<Habit | undefined> {
+    const result = await this.db.select().from(habits).where(eq(habits.id, id));
+    if (!result[0]) return undefined;
+    
+    const today = new Date().toISOString().split('T')[0];
+    return {
+      ...result[0],
+      completedToday: result[0].lastCompletedDate === today,
+    };
+  }
+
+  async createHabit(insertHabit: InsertHabit): Promise<Habit> {
+    const result = await this.db.insert(habits).values({
+      ...insertHabit,
+      completedToday: false,
+      lastCompletedDate: null,
+      currentStreak: "0",
+      createdAt: new Date().toISOString(),
+    }).returning();
+    return result[0];
+  }
+
+  async updateHabit(id: string, updates: Partial<Habit>): Promise<Habit | undefined> {
+    const result = await this.db.update(habits)
+      .set(updates)
+      .where(eq(habits.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteHabit(id: string): Promise<boolean> {
+    const result = await this.db.delete(habits).where(eq(habits.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async completeHabit(id: string): Promise<Habit | undefined> {
+    const habit = await this.getHabit(id);
+    if (!habit) return undefined;
+
+    const today = new Date().toISOString().split('T')[0];
+    const lastCompleted = habit.lastCompletedDate;
+    
+    if (lastCompleted === today) {
+      return {
+        ...habit,
+        completedToday: true,
+      };
+    }
+    
+    let newStreak = parseInt(habit.currentStreak || "0");
+
+    if (!lastCompleted) {
+      newStreak = 1;
+    } else {
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayStr = yesterday.toISOString().split('T')[0];
+
+      if (lastCompleted === yesterdayStr) {
+        newStreak += 1;
+      } else {
+        newStreak = 1;
+      }
+    }
+
+    await this.createCompletionRecord({
+      habitId: id,
+      completedDate: today,
+    });
+
+    const result = await this.db.update(habits)
+      .set({
+        lastCompletedDate: today,
+        currentStreak: newStreak.toString(),
+      })
+      .where(eq(habits.id, id))
+      .returning();
+
+    return result[0] ? {
+      ...result[0],
+      completedToday: true,
+    } : undefined;
+  }
+
+  async getCompletionHistory(habitId: string): Promise<CompletionHistory[]> {
+    return await this.db.select()
+      .from(completionHistory)
+      .where(eq(completionHistory.habitId, habitId))
+      .orderBy(desc(completionHistory.completedDate));
+  }
+
+  async createCompletionRecord(record: InsertCompletionHistory): Promise<CompletionHistory> {
+    const result = await this.db.insert(completionHistory).values({
+      ...record,
+      createdAt: new Date().toISOString(),
+    }).returning();
+    return result[0];
+  }
+}
+
+export const storage = process.env.DATABASE_URL ? new PgStorage() : new MemStorage();

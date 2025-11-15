@@ -47,3 +47,19 @@ export const insertUserSchema = createInsertSchema(users).pick({
 
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
+
+// Completion History schema
+export const completionHistory = pgTable("completion_history", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  habitId: varchar("habit_id").notNull().references(() => habits.id, { onDelete: 'cascade' }),
+  completedDate: text("completed_date").notNull(), // ISO date string
+  createdAt: text("created_at").notNull(), // ISO date string when the completion was recorded
+});
+
+export const insertCompletionHistorySchema = createInsertSchema(completionHistory).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertCompletionHistory = z.infer<typeof insertCompletionHistorySchema>;
+export type CompletionHistory = typeof completionHistory.$inferSelect;
