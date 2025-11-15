@@ -102,7 +102,7 @@ Currently no authentication system implemented. The application operates without
 
 **Development Tools**
 - TypeScript for type checking
-- Vite plugins: runtime error modal, cartographer, dev banner (Replit-specific)
+- Vite with React plugin for fast development and HMR
 - PostCSS with Tailwind CSS and Autoprefixer
 
 **Build & Deployment**
