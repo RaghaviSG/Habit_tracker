@@ -12,6 +12,7 @@ export const habits = pgTable("habits", {
   completedToday: boolean("completed_today").notNull().default(false),
   lastCompletedDate: text("last_completed_date"), // ISO date string
   currentStreak: varchar("current_streak").notNull().default("0"),
+  reminderTime: text("reminder_time"), // HH:MM format (24-hour), optional
   createdAt: text("created_at").notNull(), // ISO date string
 });
 
@@ -25,6 +26,7 @@ export const insertHabitSchema = createInsertSchema(habits).omit({
   name: z.string().min(1, "Habit name is required"),
   category: z.string().min(1, "Category is required"),
   frequency: z.string().min(1, "Frequency is required"),
+  reminderTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Invalid time format (use HH:MM)").optional().or(z.literal("")),
 });
 
 export type InsertHabit = z.infer<typeof insertHabitSchema>;

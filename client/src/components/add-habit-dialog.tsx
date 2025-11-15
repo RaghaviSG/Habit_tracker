@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Sparkles, Loader2 } from "lucide-react";
+import { Sparkles, Loader2, Bell } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -50,6 +50,7 @@ export default function AddHabitDialog({ open, onOpenChange }: AddHabitDialogPro
       name: "",
       category: "",
       frequency: "daily",
+      reminderTime: "",
     },
   });
 
@@ -194,6 +195,33 @@ export default function AddHabitDialog({ open, onOpenChange }: AddHabitDialogPro
                       </Button>
                     ))}
                   </div>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            {/* Reminder Time */}
+            <FormField
+              control={form.control}
+              name="reminderTime"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="flex items-center gap-2">
+                    <Bell className="w-4 h-4" />
+                    Daily Reminder (Optional)
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      type="time"
+                      {...field}
+                      value={field.value || ""}
+                      className="rounded-lg"
+                      data-testid="input-reminder-time"
+                    />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">
+                    Get a browser notification to complete your habit at this time
+                  </p>
                   <FormMessage />
                 </FormItem>
               )}

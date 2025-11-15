@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Bell } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -45,6 +46,7 @@ export default function EditHabitDialog({ open, onOpenChange, habit }: EditHabit
       name: "",
       category: "",
       frequency: "daily",
+      reminderTime: "",
     },
   });
 
@@ -54,6 +56,7 @@ export default function EditHabitDialog({ open, onOpenChange, habit }: EditHabit
         name: habit.name,
         category: habit.category,
         frequency: habit.frequency,
+        reminderTime: habit.reminderTime || "",
       });
     }
   }, [habit, form]);
@@ -181,6 +184,32 @@ export default function EditHabitDialog({ open, onOpenChange, habit }: EditHabit
                       ))}
                     </div>
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="reminderTime"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-base font-semibold flex items-center gap-2">
+                    <Bell className="w-4 h-4" />
+                    Daily Reminder (Optional)
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      type="time"
+                      {...field}
+                      value={field.value || ""}
+                      className="h-11"
+                      data-testid="input-edit-reminder-time"
+                    />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">
+                    Get a browser notification to complete your habit at this time
+                  </p>
                   <FormMessage />
                 </FormItem>
               )}
