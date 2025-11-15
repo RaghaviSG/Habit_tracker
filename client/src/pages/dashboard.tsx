@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Link } from "wouter";
-import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil, BarChart3, Trophy, Award, Star } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil, BarChart3, Trophy, Award, Star, Filter, X, ArrowUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,6 +14,13 @@ import EditHabitDialog from "@/components/edit-habit-dialog";
 import CompletionHistoryComponent from "@/components/completion-history";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -24,11 +31,20 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
+type FilterCategory = "all" | "health" | "fitness" | "learning" | "productivity" | "mindfulness" | "social";
+type FilterFrequency = "all" | "daily" | "weekly" | "monthly";
+type FilterStatus = "all" | "completed" | "incomplete";
+type SortOption = "name-asc" | "streak-desc" | "date-desc" | "date-asc";
+
 export default function Dashboard() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [deleteHabitId, setDeleteHabitId] = useState<string | null>(null);
+  const [filterCategory, setFilterCategory] = useState<FilterCategory>("all");
+  const [filterFrequency, setFilterFrequency] = useState<FilterFrequency>("all");
+  const [filterStatus, setFilterStatus] = useState<FilterStatus>("all");
+  const [sortBy, setSortBy] = useState<SortOption>("name-asc");
   const { toast } = useToast();
 
   // Fetch habits
@@ -98,11 +114,63 @@ export default function Dashboard() {
     },
   });
 
-  // Calculate stats
+  // Filter and sort habits
+  const filteredAndSortedHabits = useMemo(() => {
+    if (!habits) return [];
+
+    let filtered = [...habits];
+
+    // Apply category filter
+    if (filterCategory !== "all") {
+      filtered = filtered.filter((h) => h.category.toLowerCase() === filterCategory);
+    }
+
+    // Apply frequency filter
+    if (filterFrequency !== "all") {
+      filtered = filtered.filter((h) => h.frequency.toLowerCase() === filterFrequency);
+    }
+
+    // Apply completion status filter
+    if (filterStatus === "completed") {
+      filtered = filtered.filter((h) => h.completedToday);
+    } else if (filterStatus === "incomplete") {
+      filtered = filtered.filter((h) => !h.completedToday);
+    }
+
+    // Apply sorting
+    filtered.sort((a, b) => {
+      switch (sortBy) {
+        case "name-asc":
+          return a.name.localeCompare(b.name);
+        case "streak-desc":
+          return parseInt(b.currentStreak || "0") - parseInt(a.currentStreak || "0");
+        case "date-desc":
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        case "date-asc":
+          return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+        default:
+          return 0;
+      }
+    });
+
+    return filtered;
+  }, [habits, filterCategory, filterFrequency, filterStatus, sortBy]);
+
+  // Calculate stats (based on all habits, not filtered)
   const totalHabits = habits?.length || 0;
   const completedToday = habits?.filter((h) => h.completedToday).length || 0;
   const totalStreak = habits?.reduce((sum, h) => sum + parseInt(h.currentStreak || "0"), 0) || 0;
   const weeklyProgress = totalHabits > 0 ? Math.round((completedToday / totalHabits) * 100) : 0;
+
+  // Check if any filters are active
+  const hasActiveFilters = filterCategory !== "all" || filterFrequency !== "all" || filterStatus !== "all";
+
+  // Clear all filters
+  const clearFilters = () => {
+    setFilterCategory("all");
+    setFilterFrequency("all");
+    setFilterStatus("all");
+  };
 
   const getCategoryColor = (category: string) => {
     const colors: Record<string, string> = {
@@ -208,9 +276,133 @@ export default function Dashboard() {
           </Card>
         </div>
 
+        {/* Filter and Sort Controls */}
+        <div className="flex flex-col gap-4 mb-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <Filter className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm font-medium text-foreground">Filters:</span>
+            </div>
+
+            <Select value={filterCategory} onValueChange={(value) => setFilterCategory(value as FilterCategory)}>
+              <SelectTrigger className="w-[140px]" data-testid="select-filter-category">
+                <SelectValue placeholder="Category" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="health">Health</SelectItem>
+                <SelectItem value="fitness">Fitness</SelectItem>
+                <SelectItem value="learning">Learning</SelectItem>
+                <SelectItem value="productivity">Productivity</SelectItem>
+                <SelectItem value="mindfulness">Mindfulness</SelectItem>
+                <SelectItem value="social">Social</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={filterFrequency} onValueChange={(value) => setFilterFrequency(value as FilterFrequency)}>
+              <SelectTrigger className="w-[130px]" data-testid="select-filter-frequency">
+                <SelectValue placeholder="Frequency" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Frequencies</SelectItem>
+                <SelectItem value="daily">Daily</SelectItem>
+                <SelectItem value="weekly">Weekly</SelectItem>
+                <SelectItem value="monthly">Monthly</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={filterStatus} onValueChange={(value) => setFilterStatus(value as FilterStatus)}>
+              <SelectTrigger className="w-[130px]" data-testid="select-filter-status">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="completed">Completed Today</SelectItem>
+                <SelectItem value="incomplete">Not Completed</SelectItem>
+              </SelectContent>
+            </Select>
+
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                className="gap-1"
+                data-testid="button-clear-filters"
+              >
+                <X className="w-4 h-4" />
+                Clear Filters
+              </Button>
+            )}
+
+            <div className="ml-auto flex items-center gap-2">
+              <ArrowUpDown className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm font-medium text-foreground">Sort:</span>
+              <Select value={sortBy} onValueChange={(value) => setSortBy(value as SortOption)}>
+                <SelectTrigger className="w-[140px]" data-testid="select-sort">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="name-asc">Name (A-Z)</SelectItem>
+                  <SelectItem value="streak-desc">Streak (High)</SelectItem>
+                  <SelectItem value="date-desc">Newest First</SelectItem>
+                  <SelectItem value="date-asc">Oldest First</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {/* Active Filters Display */}
+          {hasActiveFilters && (
+            <div className="flex flex-wrap items-center gap-2" data-testid="active-filters">
+              <span className="text-sm text-muted-foreground">Active filters:</span>
+              {filterCategory !== "all" && (
+                <Badge variant="secondary" className="gap-1" data-testid="badge-filter-category">
+                  Category: {filterCategory}
+                  <button
+                    onClick={() => setFilterCategory("all")}
+                    className="ml-1 hover:text-foreground"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {filterFrequency !== "all" && (
+                <Badge variant="secondary" className="gap-1" data-testid="badge-filter-frequency">
+                  Frequency: {filterFrequency}
+                  <button
+                    onClick={() => setFilterFrequency("all")}
+                    className="ml-1 hover:text-foreground"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+              {filterStatus !== "all" && (
+                <Badge variant="secondary" className="gap-1" data-testid="badge-filter-status">
+                  Status: {filterStatus === "completed" ? "Completed Today" : "Not Completed"}
+                  <button
+                    onClick={() => setFilterStatus("all")}
+                    className="ml-1 hover:text-foreground"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </Badge>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Habits List */}
         <div className="space-y-6">
-          <h2 className="text-xl font-semibold text-foreground">Your Habits</h2>
+          <h2 className="text-xl font-semibold text-foreground">
+            Your Habits
+            {filteredAndSortedHabits.length !== totalHabits && (
+              <span className="text-sm text-muted-foreground ml-2">
+                ({filteredAndSortedHabits.length} of {totalHabits})
+              </span>
+            )}
+          </h2>
 
           {isLoading ? (
             <div className="space-y-4" data-testid="loading-habits">
@@ -229,9 +421,9 @@ export default function Dashboard() {
                 </Card>
               ))}
             </div>
-          ) : habits && habits.length > 0 ? (
+          ) : filteredAndSortedHabits.length > 0 ? (
             <div className="space-y-4" data-testid="habit-list">
-              {habits.map((habit) => (
+              {filteredAndSortedHabits.map((habit) => (
                 <Card
                   key={habit.id}
                   className="hover-elevate transition-all"
@@ -345,6 +537,22 @@ export default function Dashboard() {
                 </Card>
               ))}
             </div>
+          ) : hasActiveFilters ? (
+            <Card className="border-dashed" data-testid="card-no-results">
+              <CardContent className="p-12 text-center">
+                <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
+                  <Filter className="w-8 h-8 text-muted-foreground" />
+                </div>
+                <h3 className="text-xl font-semibold mb-2 text-foreground">No habits match your filters</h3>
+                <p className="text-muted-foreground mb-6">
+                  Try adjusting your filters to see more habits
+                </p>
+                <Button onClick={clearFilters} variant="outline" data-testid="button-clear-all-filters">
+                  <X className="w-4 h-4 mr-2" />
+                  Clear All Filters
+                </Button>
+              </CardContent>
+            </Card>
           ) : (
             <Card className="border-dashed" data-testid="empty-state">
               <CardContent className="p-12 text-center">
