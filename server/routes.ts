@@ -78,6 +78,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // PUT /api/habits/:id - Update an existing habit
+  app.put("/api/habits/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const validatedData = insertHabitSchema.parse(req.body);
+      const habit = await storage.updateHabit(id, validatedData);
+      
+      if (!habit) {
+        return res.status(404).json({ error: "Habit not found" });
+      }
+
+      res.json(habit);
+    } catch (error) {
+      console.error("Update validation error:", error);
+      res.status(400).json({ error: "Invalid habit data" });
+    }
+  });
+
   // PUT /api/habits/:id/complete - Mark habit as completed
   app.put("/api/habits/:id/complete", async (req, res) => {
     try {

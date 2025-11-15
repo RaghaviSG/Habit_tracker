@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target } from "lucide-react";
+import { Plus, Trash2, CheckCircle2, Circle, Flame, Calendar, Target, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Habit } from "@shared/schema";
 import AddHabitDialog from "@/components/add-habit-dialog";
+import EditHabitDialog from "@/components/edit-habit-dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +23,8 @@ import {
 
 export default function Dashboard() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isEditDialogOpen, setIsEditDialogOpen] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
   const [deleteHabitId, setDeleteHabitId] = useState<string | null>(null);
   const { toast } = useToast();
 
@@ -247,8 +250,8 @@ export default function Dashboard() {
                         </div>
                       </div>
 
-                      {/* Streak & Delete */}
-                      <div className="flex items-center gap-4">
+                      {/* Streak & Actions */}
+                      <div className="flex items-center gap-2">
                         <div className="text-right hidden sm:block">
                           <div className="flex items-center gap-1 text-orange-600 dark:text-orange-500">
                             <Flame className="w-4 h-4" />
@@ -258,6 +261,18 @@ export default function Dashboard() {
                           </div>
                           <p className="text-xs text-muted-foreground">day streak</p>
                         </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => {
+                            setEditingHabit(habit);
+                            setIsEditDialogOpen(true);
+                          }}
+                          className="text-muted-foreground flex-shrink-0"
+                          data-testid={`button-edit-${habit.id}`}
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -295,6 +310,9 @@ export default function Dashboard() {
 
       {/* Add Habit Dialog */}
       <AddHabitDialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen} />
+
+      {/* Edit Habit Dialog */}
+      <EditHabitDialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen} habit={editingHabit} />
 
       {/* Delete Confirmation Dialog */}
       <AlertDialog open={!!deleteHabitId} onOpenChange={() => setDeleteHabitId(null)}>

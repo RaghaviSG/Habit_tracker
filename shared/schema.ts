@@ -21,6 +21,10 @@ export const insertHabitSchema = createInsertSchema(habits).omit({
   lastCompletedDate: true,
   currentStreak: true,
   createdAt: true,
+}).extend({
+  name: z.string().min(1, "Habit name is required"),
+  category: z.string().min(1, "Category is required"),
+  frequency: z.string().min(1, "Frequency is required"),
 });
 
 export type InsertHabit = z.infer<typeof insertHabitSchema>;
