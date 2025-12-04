@@ -35,38 +35,6 @@ Before running this project locally, make sure you have:
 npm install
 ```
 
-3. **(Optional) Remove Replit dev plugins**
-
-If you want to completely remove Replit-specific tooling, edit `vite.config.ts`:
-
-```typescript
-// Change this:
-import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
-
-export default defineConfig({
-  plugins: [
-    react(),
-    runtimeErrorOverlay(),  // Remove this line
-    // ...
-  ],
-  // ...
-});
-
-// To this:
-export default defineConfig({
-  plugins: [react()],
-  // ...
-});
-```
-
-Then uninstall the packages:
-
-```bash
-npm uninstall @replit/vite-plugin-cartographer @replit/vite-plugin-dev-banner @replit/vite-plugin-runtime-error-modal
-```
-
-**Note:** The runtime error modal is harmless in local development, so removing it is optional.
-
 4. **Run the application** (see next section)
 
 ## Running the Application
